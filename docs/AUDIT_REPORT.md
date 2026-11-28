@@ -92,7 +92,7 @@ Direct dependencies with advisories: `jspdf` (critical; fix is a major bump to 4
 
 | # | Severity | Finding |
 |---|---|---|
-| S1 | **Critical** | Master key `DMTAudi0slav3` is a literal in `setup/page.tsx` **and printed in `README.md`**, in a public repo with public history. Treat as compromised; rotation does not require rewriting history |
+| S1 | **Critical** | Master key (value redacted; compromised) is a literal in `setup/page.tsx` **and printed in `README.md`**, in a public repo with public history. Treat as compromised; rotation does not require rewriting history |
 | S2 | **Critical** | No authentication: login accepts any input; `/dashboard/**` has no guard and no `middleware.ts` |
 | S3 | **Critical** | Admin email **and plaintext password** stored in `localStorage` and `console.log`-ged (`setup/page.tsx`) |
 | S4 | **High** | Supplier delete / registration "admin verification" compares typed credentials to the localStorage copy — client-side only, bypassable in the browser console |

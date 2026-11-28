@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -24,85 +23,40 @@ import {
 } from "@/components/ui/select";
 import { ChickenIcon } from "@/components/icons";
 import { useToast } from "@/hooks/use-toast";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [isCheckingSetup, setIsCheckingSetup] = useState(true);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
 
-
-  useEffect(() => {
-    // This check runs only on the client-side
-    try {
-      const setupComplete = localStorage.getItem("isSetupComplete") === "true";
-      if (!setupComplete) {
-        router.replace("/setup");
-      } else {
-        setIsCheckingSetup(false);
-      }
-    } catch (error) {
-      console.warn("localStorage is not available, cannot check setup status. Assuming setup is complete.");
-      // If localStorage is not available (e.g., SSR), proceed as if setup is complete.
-      setIsCheckingSetup(false);
-    }
-  }, [router]);
-
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-
-    // Mock authentication
-    setTimeout(() => {
-      toast({
-        title: "Login Successful",
-        description: "Welcome back to PoultryPal!",
-      });
-      router.push("/dashboard");
-      setIsLoading(false);
-    }, 1000);
-  };
-
-  const handleForgotPassword = () => {
     try {
-      localStorage.removeItem("isSetupComplete");
-      localStorage.removeItem("adminEmail");
-      localStorage.removeItem("adminPassword");
-      toast({
-        title: "Setup Reset",
-        description: "Your application setup has been reset. Please create a new admin account.",
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ username, password }),
       });
-      router.push("/setup");
-    } catch (error) {
-       toast({
-        title: "Error",
-        description: "Could not reset setup. Please clear your browser's local storage manually.",
-        variant: "destructive",
-      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string; mustChangePassword?: boolean };
+      if (!res.ok) {
+        toast({
+          title: "Sign-in failed",
+          description: data.error ?? "Could not sign in.",
+          variant: "destructive",
+        });
+        return;
+      }
+      setPassword("");
+      router.push(data.mustChangePassword ? "/change-password" : "/dashboard");
+    } catch {
+      toast({ title: "Sign-in failed", description: "Network error. Try again.", variant: "destructive" });
+    } finally {
+      setIsLoading(false);
     }
   };
-
-  if (isCheckingSetup) {
-      return (
-         <div className="relative flex min-h-screen flex-col items-center justify-center bg-background">
-             <div className="container flex max-w-lg flex-col items-center">
-                 <Skeleton className="h-[450px] w-full max-w-sm" />
-             </div>
-        </div>
-      );
-  }
 
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center bg-background">
@@ -113,52 +67,43 @@ export default function LoginPage() {
       <div className="container flex max-w-lg flex-col items-center">
         <div className="mb-8 flex items-center gap-2 text-2xl font-bold text-primary">
           <ChickenIcon className="h-8 w-8" />
-          <h1 className="font-headline text-3xl font-bold text-foreground">
-            PoultryPal
-          </h1>
+          <h1 className="font-headline text-3xl font-bold text-foreground">PoultryPal</h1>
         </div>
 
         <Card className="w-full max-w-sm shadow-lg">
           <form onSubmit={handleLogin}>
             <CardHeader>
               <CardTitle className="text-2xl font-headline">Welcome Back</CardTitle>
-              <CardDescription>
-                Enter your credentials to access your dashboard.
-              </CardDescription>
+              <CardDescription>Enter your username and password to access your dashboard.</CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4">
               <div className="grid gap-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="username">Username</Label>
                 <Input
-                  id="email"
-                  type="email"
-                  placeholder="manager@example.com"
+                  id="username"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
                   className="text-base"
                 />
               </div>
               <div className="grid gap-2">
-                 <div className="flex items-center justify-between">
-                    <Label htmlFor="password">Password</Label>
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button variant="link" type="button" className="p-0 h-auto text-xs">Forgot Password?</Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            This will reset your application's setup and require you to create a new admin account. This action cannot be undone.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction onClick={handleForgotPassword}>Continue</AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                </div>
-                <Input id="password" type="password" required className="text-base" />
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="text-base"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Forgot your password? Ask your administrator to issue a new temporary password.
+                </p>
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="language">Language</Label>
@@ -179,9 +124,9 @@ export default function LoginPage() {
                 {isLoading ? "Signing In..." : "Sign In"}
               </Button>
               <p className="text-sm text-muted-foreground">
-                Don't have an account?{" "}
+                New here?{" "}
                 <Link href="/register" className="font-medium text-primary hover:underline">
-                  Register
+                  Request access
                 </Link>
               </p>
             </CardFooter>

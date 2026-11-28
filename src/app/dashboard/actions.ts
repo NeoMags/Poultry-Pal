@@ -1,11 +1,27 @@
 'use server';
 
+import { requireUser, AuthError } from '@/lib/auth/session';
+
 import { eggProductionForecast, EggProductionForecastOutput } from '@/ai/flows/egg-production-forecast';
 import { feedForecast, FeedForecastOutput } from '@/ai/flows/feed-forecast';
 import { brokenRatePrediction, BrokenRatePredictionOutput } from '@/ai/flows/broken-rate-prediction';
 import { healthAnomalyDetection, HealthAnomalyOutput } from '@/ai/flows/health-anomaly-detection';
 
+// AI forecasts are limited to Admin, Manager and Shed Supervisor (approved permission matrix).
+async function authorize(): Promise<{ error: string } | null> {
+  try {
+    await requireUser({ roles: ['admin', 'manager', 'shed-supervisor'] });
+    return null;
+  } catch (e) {
+    if (e instanceof AuthError) return { error: e.message };
+    throw e;
+  }
+}
+
+
 export async function getEggProductionForecast(currentHenCount: number): Promise<EggProductionForecastOutput | { error: string }> {
+  const denied = await authorize();
+  if (denied) return denied;
   try {
     const historicalData = JSON.stringify([
         { day: '2023-10-01', hens: 500, eggs: 450 },
@@ -58,6 +74,8 @@ export async function getEggProductionForecast(currentHenCount: number): Promise
 
 
 export async function getFeedForecast(currentBirdCount: {chicks: number; layers: number; dated: number}): Promise<FeedForecastOutput | { error: string }> {
+  const denied = await authorize();
+  if (denied) return denied;
   try {
     const historicalData = JSON.stringify([
         { day: '2023-10-01', feed_type: 'Layer Crumble', consumed_kg: 250 },
@@ -99,6 +117,8 @@ export async function getFeedForecast(currentBirdCount: {chicks: number; layers:
 }
 
 export async function getBrokenRatePrediction(): Promise<BrokenRatePredictionOutput | { error: string }> {
+  const denied = await authorize();
+  if (denied) return denied;
   try {
     const historicalData = JSON.stringify([
       { date: '2023-10-15', total_eggs: 5000, broken_eggs: 50, feed_change: false, transport_issue: false, weather: 'Normal' },
@@ -129,6 +149,8 @@ export async function getBrokenRatePrediction(): Promise<BrokenRatePredictionOut
 }
 
 export async function getHealthAnomalyAlerts(mortalityData: string, feedConsumptionData: string, eggCollectionData: string): Promise<HealthAnomalyOutput | { error: string }> {
+  const denied = await authorize();
+  if (denied) return denied;
   try {
     if (!process.env.GENKIT_API_KEY && !process.env.GOOGLE_API_KEY) {
       console.warn("Genkit/Google API key not found. Returning mock health alerts.");

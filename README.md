@@ -1,64 +1,40 @@
-# PoultryPal - Farm Management System
+# PoultryPal — Farm Management SaaS
 
-A comprehensive poultry farm management application built with Next.js, React, Tailwind CSS, and Genkit.
+Multi-company poultry farm management app (Next.js 15, React 19, Tailwind/shadcn, Firebase, Genkit).
 
-## How to Push to GitHub
+> **Status: under active development.** Authentication is real (server-side sessions on Firebase Auth).
+> Business data is still stored in the browser until `feature/firestore-data` lands. See `docs/`.
 
-To push your code to GitHub, follow these exact steps:
+## Documents
+- `docs/AUDIT_REPORT.md` — repository audit and roadmap
+- `docs/PHASE1_AUTH_TENANCY_PLAN.md` — authentication, multi-company, Firestore plan and decisions
+- `docs/server-side-authorization-plan.md` — permission matrix (approved)
 
-### 1. Create a New Repository on GitHub
-*   Log in to [GitHub.com](https://github.com/).
-*   Click the **"+"** icon in the top right and select **"New repository"**.
-*   Name your repository (e.g., `poultry-pal`).
-*   **Important:** Leave everything else as default. Do **NOT** check "Initialize this repository with a README, .gitignore, or license".
-*   Click **"Create repository"**.
-*   On the next page, copy the repository URL (it looks like `https://github.com/username/repo.git`).
-
-### 2. Open the Terminal
-*   In this IDE, open the **Terminal** tab in the bottom panel. If you don't see it, go to the top menu: **Terminal > New Terminal**.
-*   Alternatively, press **`Ctrl + \``** (Control + backtick).
-
-### 3. Run Git Commands
-Copy and paste these commands into the terminal, one by one. **Replace the URL in step 5 with the URL you copied from GitHub.**
-
+## Local development (no cloud account needed)
 ```bash
-# Initialize git in the project root
-git init
-
-# Add all files to the staging area
-git add .
-
-# Create the first commit
-git commit -m "Initial commit of PoultryPal"
-
-# Set the main branch
-git branch -M main
-
-# Link to your GitHub repo (PASTE YOUR URL BELOW)
-git remote add origin <PASTE_YOUR_COPIED_URL_HERE>
-
-# Push the code to GitHub
-git push -u origin main
+npm ci
+cp .env.example .env.local            # placeholders are emulator-safe
+npm run emulators                     # terminal 1: Firebase Auth emulator on 127.0.0.1:9099
+npm run seed:emulator -- demo-admin   # terminal 2: prints a one-time temporary password
+npm run dev                           # http://localhost:9002
 ```
+Sign in as `demo-admin` with the printed temporary password; you will be asked to choose a new one.
 
-### 4. Authenticate
-*   When you run the last command (`git push`), the terminal will ask for your GitHub username and password.
-*   **Note:** GitHub requires a **Personal Access Token (PAT)** instead of your account password for terminal authentication.
-*   If you don't have a token: Go to GitHub **Settings > Developer Settings > Personal access tokens (classic)** and generate one with the `repo` scope selected. Use this token as your password.
+## Scripts
+| Command | What it does |
+|---|---|
+| `npm run dev` | Dev server on port 9002 |
+| `npm run build` / `npm start` | Production build / serve |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm test` | Unit tests (and emulator integration tests when `FIREBASE_AUTH_EMULATOR_HOST` is set) |
+| `npm run emulators` | Firebase emulators |
 
----
+## Access model
+- Accounts are created by an administrator with a **username and a temporary password** (valid 24 h).
+- At first sign-in the user must set a new password. Until then the server refuses everything else.
+- There is no master key and no public sign-up. The Platform Owner account (with authenticator-app
+  second step) arrives in `feature/owner-console`.
 
-## Getting Started
-
-1. **Setup:** On first run, you will be redirected to `/setup`. Use the master key provided in the code (`DMTAudi0slav3`) to initialize the admin account.
-2. **Dashboard:** Access the real-time overview of your farm, including egg stock, hen count, and financial status.
-
-## Tech Stack
-
-- **Framework:** Next.js 15.5
-- **UI:** ShadCN UI & Tailwind CSS
-- **State Management:** React Context API (FarmContext)
-- **AI:** Google Genkit for production forecasts and health anomaly detection.
-
----
-Created by Nesar Magavi.
+## Security notes
+- Never commit `.env*` files or service-account keys (`.gitignore` blocks them).
+- Secrets for deployment belong in Firebase App Hosting secrets.

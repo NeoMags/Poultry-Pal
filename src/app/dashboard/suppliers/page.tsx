@@ -75,8 +75,6 @@ export default function SupplierPage() {
 
     // State for delete confirmation
     const [supplierToDelete, setSupplierToDelete] = React.useState<Supplier | null>(null);
-    const [adminUsername, setAdminUsername] = React.useState("");
-    const [adminPassword, setAdminPassword] = React.useState("");
 
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -152,20 +150,20 @@ export default function SupplierPage() {
         setIsEditSheetOpen(true);
     };
 
-    const handleDelete = (supplierId: string) => {
-        let storedAdminEmail = "";
-        let storedAdminPassword = "";
+    const handleDelete = async (supplierId: string) => {
+        // Role check from the server-verified session. NOTE: supplier data still lives in this
+        // browser until feature/firestore-data, so this is a UI guard, not data protection.
+        let role: string | undefined;
         try {
-            storedAdminEmail = localStorage.getItem("adminEmail") || "";
-            storedAdminPassword = localStorage.getItem("adminPassword") || "";
-        } catch (e) {
-            console.warn("could not read from local storage");
+            const res = await fetch("/api/auth/me");
+            role = res.ok ? ((await res.json()) as { role?: string }).role : undefined;
+        } catch {
+            role = undefined;
         }
-
-        if (adminUsername.toLowerCase() !== storedAdminEmail.toLowerCase() || adminPassword !== storedAdminPassword) {
+        if (role !== "admin") {
             toast({
-                title: "Authentication Failed",
-                description: "Invalid admin credentials provided.",
+                title: "Not allowed",
+                description: "Only an Admin can delete suppliers.",
                 variant: "destructive"
             });
             return;
@@ -185,8 +183,6 @@ export default function SupplierPage() {
             });
         }
         setSupplierToDelete(null);
-        setAdminUsername("");
-        setAdminPassword("");
     }
 
     const handleRowClick = (e: React.MouseEvent<HTMLTableRowElement>, supplierId: string) => {
@@ -306,30 +302,9 @@ export default function SupplierPage() {
             <AlertDialogHeader>
                 <AlertDialogTitle>Delete "{supplierToDelete?.name}"?</AlertDialogTitle>
                 <AlertDialogDescription>
-                    This action cannot be undone. Please enter admin credentials to confirm deletion.
+                    This action cannot be undone. Only an Admin can delete suppliers.
                 </AlertDialogDescription>
             </AlertDialogHeader>
-            <div className="grid gap-4 py-2">
-                <div className="space-y-2">
-                    <Label htmlFor="admin-username">Admin Email</Label>
-                    <Input 
-                        id="admin-username" 
-                        placeholder="admin@example.com"
-                        value={adminUsername}
-                        onChange={(e) => setAdminUsername(e.target.value)}
-                    />
-                </div>
-                 <div className="space-y-2">
-                    <Label htmlFor="admin-password">Admin Password</Label>
-                    <Input 
-                        id="admin-password" 
-                        type="password"
-                        placeholder="Enter admin password"
-                        value={adminPassword}
-                        onChange={(e) => setAdminPassword(e.target.value)}
-                    />
-                </div>
-            </div>
             <AlertDialogFooter>
                 <AlertDialogCancel onClick={() => setSupplierToDelete(null)}>Cancel</AlertDialogCancel>
                 <AlertDialogAction onClick={() => supplierToDelete && handleDelete(supplierToDelete.id)}>

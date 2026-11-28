@@ -85,9 +85,17 @@ function UserProfile() {
           <User className="mr-2 h-4 w-4" />
           <span>Profile</span>
         </DropdownMenuItem>
-        <DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={async () => {
+            try {
+              await fetch("/api/auth/logout", { method: "POST" });
+            } finally {
+              window.location.assign("/");
+            }
+          }}
+        >
           <LogOut className="mr-2 h-4 w-4" />
-          <Link href="/">Logout</Link>
+          <span>Logout</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

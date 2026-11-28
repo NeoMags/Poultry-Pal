@@ -19,7 +19,7 @@ Tags: **[Decided]** by owner · **[Proposed]** by me · **[Verify]** must be che
 | **Client company Admin** | Owner, directly, **or** owner approves a client's registration request | temp password → forced new password | username + password |
 | **Company employees** (Manager, Accounts, Shed Supervisor, Staff, Driver, Delivery) | Company Admin, directly, **or** Admin approves an employee's join request | temp password → forced new password | username + password |
 
-Rules for temp passwords **[Proposed]**: generated server-side, shown **once** to the creator, never stored or logged in plaintext, expire after 72 h if unused, server refuses every data request until the password is changed (not only the UI). Users only ever type a **username**.
+Rules for temp passwords **[Proposed]**: generated server-side, shown **once** to the creator, never stored or logged in plaintext, expire after **24 h** if unused **[Decided]**, server refuses every data request until the password is changed (not only the UI). Users only ever type a **username**.
 
 ## 3. Flows
 
@@ -37,7 +37,7 @@ Rules for temp passwords **[Proposed]**: generated server-side, shown **once** t
 - **Firebase Authentication (email/password)** is the credential store. Username is mapped to a non-deliverable login id, e.g. `<username>@users.invalid`. **[Verify]** Firebase accepts this address format.
 - **Sessions:** server verifies the sign-in, then issues an **HttpOnly, Secure, SameSite** session cookie; every request is checked server-side. `middleware.ts` is a UX gate only.
 - **Authorization data:** Firebase **custom claims** `{ role, companyId, mustChangePassword }`, set only by server code.
-- **Owner second factor — TOTP authenticator app.** I could not find your "Inspector app" in past chats, so this assumes a standard authenticator app (Google Authenticator etc.). **[Confirm]** If Inspector uses something else (email/SMS code), tell me.
+- **Owner second factor — TOTP authenticator app.** I could not find your "Inspector app" in past chats, so this assumes a standard authenticator app (Google Authenticator etc.). **[Decided]** Google Authenticator (standard TOTP, 6 digits).
   - Implementation choice: Firebase's built-in TOTP MFA may require upgrading to Identity Platform **[Verify]**. Proposed instead: app-level TOTP (`otplib`), secret stored encrypted server-side, code verified on the server, session cookie issued **only after** the code passes; one-time recovery codes; attempt limits and lockout.
 - **Owner bootstrap (replaces master key):** a one-time command run locally by you with a Firebase service account (`npm run bootstrap-owner`). Creates the owner, prints the authenticator setup QR once, and **refuses to run if an owner already exists**. No secret is ever in the source or the browser.
 - Login: generic errors ("Username or password is incorrect"), per-username and per-IP rate limiting, lockout after repeated failures.
@@ -61,7 +61,8 @@ Tenant isolation: every query scoped by `companyId` taken from the **verified cl
 - Stock changes move to an **append-only stock ledger** (single source of truth), replacing the conflicting recompute (fixes §5.1).
 - Writes that change money or stock use **Firestore transactions + idempotency keys**.
 
-### 4.4 Subscriptions **[Proposed]**
+### 4.4 Subscriptions **[Decided: manual payment now, gateway later]**
+Default plans **[Decided]**: **Demo, Starter, Business, Elite**. They are stored as data (`platform/plans/{planId}`: name, price, billing period, limits, enabled), **not hardcoded**, and the Platform Owner edits them in **Owner → Settings → Plans**. Until you set real values, prices and limits are **placeholders** (marked `TBD`), so no real amounts appear anywhere.
 Phase 1 is **manual**: client picks a plan and pays outside the app, owner verifies and approves. Companies carry `plan`, `status` (active/suspended/expired) and `subscriptionEnd`; expired/suspended companies are refused server-side. A payment gateway can be added later, only if you want it.
 
 ## 5. Bounded work breakdown (each on its own branch, merged only after tests pass)
@@ -82,10 +83,14 @@ Each stage: small commits, targeted tests after every change, docs updated. No b
 2. **Service-account key / secrets** go into Firebase App Hosting secrets and your local `.env.local`, never into git.
 3. **Subscription plans**: names, prices, limits (e.g. number of users/sheds).
 4. **Confirm TOTP assumption** (§4.1) or describe the Inspector app's second step.
-5. **Username rules** (proposed: 3–32 chars, lowercase letters/digits/hyphens, globally unique) and **temp password expiry** (proposed 72 h).
+5. **Username rules** **[Decided]** 3–32 chars, lowercase letters/digits/hyphens, globally unique; temp password expiry 24 h.
 
 ## 7. Risks
 - Without email/SMS, recovery depends on admins following an identity check (social-engineering risk) — mitigated by audit logs and role limits.
 - Firestore is non-relational; accounting integrity relies on transactions and the ledger design above.
 - Firebase cost depends on usage and plan **[Verify current pricing]**; not estimated here.
 - Not verified: Firebase API details, pricing, `.invalid` email acceptance, TOTP/Identity Platform requirement.
+
+
+## 8. Decisions recorded 2026-11-29
+Google Authenticator for the owner second step · default plans Demo/Starter/Business/Elite, editable by the owner, placeholder values · manual payment first, gateway later · usernames 3–32 lowercase letters/digits/hyphens · temporary password expires after **24 h** · Firebase project: **not yet available** — searching the owner's account; if none exists, a project must be created (see conversation) before `feature/auth-foundation` can be tested against real Firebase. Local development can proceed against the Firebase **Emulator Suite** without a project.
